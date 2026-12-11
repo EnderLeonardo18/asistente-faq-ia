@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Asistente FAQ — Centro de Ayuda IA</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="assistant-shell">
+    <header class="assistant-header">
+      <div class="brand-group">
+        <span class="status-dot" aria-hidden="true"></span>
+        <div>
+          <h1 class="assistant-title">Asistente FAQ</h1>
+          <p class="assistant-subtitle">Soporte automático con modelo ligero de IA</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="export-chat-btn" type="button" class="btn btn--secondary">
+          Exportar chat
+        </button>
+        <button id="new-chat-btn" type="button" class="btn btn--ghost">
+          Nueva charla
+        </button>
+      </div>
+    </header>
+
+    <section class="panel terms-panel" aria-label="Condiciones y privacidad">
+      <p class="privacy-warning">
+        <strong>Aviso de privacidad:</strong> No escribas contraseñas, cédulas, correos privados, datos financieros ni información sensible. En planes gratuitos las consultas pueden usarse para mejorar el servicio.
+      </p>
+      <label class="terms-check">
+        <input id="accept-terms-checkbox" type="checkbox" />
+        <span>Acepto las condiciones de uso y confirmo que no enviaré datos sensibles.</span>
+      </label>
+    </section>
+
+    <main class="panel chat-panel" aria-label="Ventana de conversación">
+      <div class="counters-bar">
+        <span id="turns-counter" class="counter-badge">5 preguntas restantes</span>
+        <span id="chars-counter" class="counter-badge">400 caracteres restantes</span>
+      </div>
+
+      <div id="chat-messages" class="chat-messages" role="log" aria-live="polite"></div>
+
+      <form id="chat-form" class="composer-form">
+        <label for="question-input" class="sr-only">Escribe tu pregunta</label>
+        <textarea
+          id="question-input"
+          rows="2"
+          maxlength="400"
+          placeholder="Acepta las condiciones arriba para habilitar el envío..."
+          disabled
+        ></textarea>
+        <button id="send-btn" type="submit" class="btn btn--primary" disabled>
+          Enviar
+        </button>
+      </form>
+    </main>
+  </div>
+
+  <script src="js/terms-gate.js" defer></script>
+  <script src="js/conversation-guard.js" defer></script>
+  <script src="js/ai-client.js" defer></script>
+  <script src="js/chat-exporter.js" defer></script>
+  <script src="js/chat-ui.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>
