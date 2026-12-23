@@ -32,16 +32,12 @@ export default async function handler(req, res) {
     const text = item?.parts?.[0]?.text;
 
     if (!ALLOWED_ROLES.has(role) || typeof text !== "string") {
-      return res
-        .status(400)
-        .json({ error: "Formato de mensaje inválido." });
+      return res.status(400).json({ error: "Formato de mensaje inválido." });
     }
 
     const trimmed = text.trim();
     if (!trimmed) {
-      return res
-        .status(400)
-        .json({ error: "No se permiten mensajes vacíos." });
+      return res.status(400).json({ error: "No se permiten mensajes vacíos." });
     }
 
     if (role === "user") {
@@ -58,10 +54,7 @@ export default async function handler(req, res) {
       }
     }
 
-    sanitizedContents.push({
-      role,
-      parts: [{ text: trimmed }]
-    });
+    sanitizedContents.push({ role, parts: [{ text: trimmed }] });
   }
 
   const lastTurn = sanitizedContents[sanitizedContents.length - 1];
@@ -77,7 +70,7 @@ export default async function handler(req, res) {
     contents: sanitizedContents,
     generationConfig: {
       temperature: 0.35,
-      maxOutputTokens: 500
+      maxOutputTokens: 2080
     }
   };
 
@@ -105,15 +98,26 @@ export default async function handler(req, res) {
       return res.status(upstreamResponse.status).json({ error: upstreamError });
     }
 
-    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    const candidate = data?.candidates?.[0];
+    const reply = candidate?.content?.parts?.[0]?.text;
     if (!reply || !reply.trim()) {
       return res
         .status(502)
         .json({ error: "El modelo no devolvió contenido de texto." });
     }
 
-    return res.status(200).json({ reply: reply.trim() });
-  } catch (error) {
+    const finishReason = candidate?.finishReason || "STOP";
+    const truncated = finishReason === "MAX_TOKENS";
+    const finalReply = truncated
+      ? `${reply.trim()}\n\n> Aviso: la respuesta alcanzó el límite de tokens. Escribe **"continúa"** para seguir.`
+      : reply.trim();
+
+    return res.status(200).json({
+      reply: finalReply,
+      truncated,
+      finishReason
+    });
+  } catch {
     return res
       .status(500)
       .json({ error: "Error interno al procesar la consulta con la IA." });

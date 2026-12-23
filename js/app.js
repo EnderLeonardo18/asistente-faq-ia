@@ -103,8 +103,12 @@ class AssistantApp {
     const pendingBubble = this.ui.appendBubble("model", "Pensando...");
 
     try {
+      // const replyText = await this.aiClient.sendConversation(nextContents);
+      // pendingBubble.textContent = replyText;
+
       const replyText = await this.aiClient.sendConversation(nextContents);
-      pendingBubble.textContent = replyText;
+      this.ui.setBubbleContent(pendingBubble, "model", replyText);
+      this.dom.chatMessages.scrollTop = this.dom.chatMessages.scrollHeight;
 
       this.apiContents.push(
         { role: "user", parts: [{ text: questionText }] },
@@ -155,7 +159,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   const SYSTEM_INSTRUCTION =
-    "Eres un asistente de preguntas frecuentes (FAQ). Responde en español de forma breve, clara y estructurada. Si falta contexto, pide una aclaración corta antes de responder.";
+    "Eres un asistente de preguntas frecuentes (FAQ). Responde en español de forma breve, clara y estructurada. Mantén cada respuesta concisa para que no supere unos 2080 tokens (si falta contexto, pide una aclaración corta antes de responder).";
 
   const app = new AssistantApp({
     termsGate: new TermsGate(),
@@ -163,7 +167,7 @@ document.addEventListener("DOMContentLoaded", () => {
     aiClient: new AiClient({
       endpoint: "/api/chat",
       systemInstruction: SYSTEM_INSTRUCTION,
-      timeoutMs: 20000
+      timeoutMs: 30000
     }),
     exporter: new ChatExporter("conversacion-faq"),
     ui: new ChatUi(dom),
