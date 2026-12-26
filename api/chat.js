@@ -1,3 +1,8 @@
+/**
+ * Endpoint serverless (/api/chat) para Vercel.
+ * Valida historial, turnos y longitud, protege GEMINI_API_KEY en el servidor,
+ * consulta Gemini y detecta respuestas truncadas por MAX_TOKENS.
+ */
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const MAX_USER_TURNS = 5;
 const MAX_CHARS_PER_MESSAGE = 400;
@@ -93,9 +98,21 @@ export default async function handler(req, res) {
     const data = await upstreamResponse.json().catch(() => ({}));
 
     if (!upstreamResponse.ok) {
-      const upstreamError =
-        data?.error?.message || `Error del proveedor de IA (${upstreamResponse.status}).`;
-      return res.status(upstreamResponse.status).json({ error: upstreamError });
+      let friendlyError =
+        "El servicio de IA no pudo responder en este momento. Inténtalo de nuevo.";
+
+      if (upstreamResponse.status === 429) {
+        friendlyError =
+          "Se agotó el ritmo gratuito por un momento. Ni el sentido arácnido aguanta tantas consultas seguidas; espera unos segundos.";
+      } else if (upstreamResponse.status === 503 || upstreamResponse.status === 504) {
+        friendlyError =
+          "El modelo está con alta demanda en este instante. Suele ser temporal; reintenta en unos segundos.";
+      } else if (upstreamResponse.status === 400) {
+        friendlyError =
+          "La consulta no pudo procesarse con el formato actual. Intenta acortar o reformular tu pregunta.";
+      }
+
+      return res.status(upstreamResponse.status).json({ error: friendlyError });
     }
 
     const candidate = data?.candidates?.[0];
