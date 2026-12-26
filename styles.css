@@ -442,13 +442,6 @@ body {
 }
 
 
-
-
-
-
-
-
-
 /* ==========================================================================
    10. Formato enriquecido y cajas de código modernas
    ========================================================================== */
@@ -566,3 +559,18 @@ body {
 .tok-str { color: #86efac; }
 .tok-com { color: #94a3b8; font-style: italic; }
 .tok-num { color: #fdba74; }
+
+
+
+
+.bubble--streaming::after {
+  content: "▍";
+  display: inline-block;
+  margin-left: 2px;
+  color: var(--spider-red);
+  animation: caretBlink 0.8s steps(1) infinite;
+}
+
+@keyframes caretBlink {
+  50% { opacity: 0; }
+}

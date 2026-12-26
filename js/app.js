@@ -1,6 +1,6 @@
 /**
- * Coordina el flujo de la aplicación uniendo reglas, cliente de IA,
- * exportación e interfaz.
+ * Coordina el flujo principal del Asistente FAQ: conecta validación de turnos/caracteres,
+ * aceptación de términos, cliente de IA (/api/chat), exportación Markdown e interfaz.
  */
 class AssistantApp {
   constructor({ termsGate, guard, aiClient, exporter, ui, dom }) {
@@ -16,6 +16,9 @@ class AssistantApp {
     this.isBusy = false;
   }
 
+  /**
+   * Inicializa la sesión, restaura términos, enlaza eventos y pinta el saludo.
+   */
   init() {
     this.dom.termsCheckbox.checked = this.termsGate.isAccepted();
     this.bindEvents();
@@ -25,6 +28,9 @@ class AssistantApp {
     this.syncUi();
   }
 
+  /**
+   * Registra los listeners del formulario, contadores, botones y atajo Enter para enviar.
+   */
   bindEvents() {
     this.dom.termsCheckbox.addEventListener("change", (event) => {
       this.termsGate.setAccepted(event.target.checked);
@@ -50,6 +56,9 @@ class AssistantApp {
     this.dom.exportChatBtn.addEventListener("click", () => this.handleExportChat());
   }
 
+  /**
+   * Reinicia el historial en memoria, contadores y burbujas para una conversación limpia.
+   */
   startFreshConversation(welcomeMessage) {
     this.apiContents = [];
     this.exportLog = [];
@@ -61,6 +70,9 @@ class AssistantApp {
     this.exportLog.push({ role: "model", text: welcomeMessage });
   }
 
+  /**
+   * Inicia una nueva charla si los términos están aceptados y no hay envío en curso.
+   */
   handleNewChat() {
     if (!this.termsGate.isAccepted() || this.isBusy) return;
     this.startFreshConversation(
@@ -70,6 +82,9 @@ class AssistantApp {
     this.ui.focusInput();
   }
 
+  /**
+   * Descarga el historial actual como archivo Markdown (.md).
+   */
   handleExportChat() {
     const exported = this.exporter.downloadConversation(this.exportLog);
     if (!exported) {
@@ -77,6 +92,10 @@ class AssistantApp {
     }
   }
 
+  /**
+   * Valida la pregunta, consulta /api/chat, revela la respuesta de forma progresiva
+   * y actualiza el historial de exportación y turnos restantes.
+   */
   async handleSubmit(event) {
     event.preventDefault();
 
@@ -103,12 +122,9 @@ class AssistantApp {
     const pendingBubble = this.ui.appendBubble("model", "Pensando...");
 
     try {
-      // const replyText = await this.aiClient.sendConversation(nextContents);
-      // pendingBubble.textContent = replyText;
-
       const replyText = await this.aiClient.sendConversation(nextContents);
-      this.ui.setBubbleContent(pendingBubble, "model", replyText);
-      this.dom.chatMessages.scrollTop = this.dom.chatMessages.scrollHeight;
+      // Revela el texto de forma progresiva antes de aplicar el formateo enriquecido final
+      await this.ui.revealModelReply(pendingBubble, replyText);
 
       this.apiContents.push(
         { role: "user", parts: [{ text: questionText }] },
@@ -122,7 +138,9 @@ class AssistantApp {
       this.guard.consumeTurn();
     } catch (error) {
       pendingBubble.remove();
-      this.ui.appendBubble("error", `No se pudo obtener respuesta: ${error.message}`);
+      const friendlyMessage =
+        error?.message || "No se pudo completar la consulta. Inténtalo de nuevo.";
+      this.ui.appendBubble("error", friendlyMessage);
     } finally {
       this.isBusy = false;
       this.syncUi();
@@ -130,6 +148,9 @@ class AssistantApp {
     }
   }
 
+  /**
+   * Sincroniza contadores en reversa y estados habilitados/deshabilitados de la UI.
+   */
   syncUi() {
     this.ui.updateCounters({
       remainingTurns: this.guard.getRemainingTurns(),
@@ -158,6 +179,7 @@ document.addEventListener("DOMContentLoaded", () => {
     exportChatBtn: document.getElementById("export-chat-btn")
   };
 
+  // Instrucción orientativa (el corte real lo impone maxOutputTokens en api/chat.js)
   const SYSTEM_INSTRUCTION =
     "Eres un asistente de preguntas frecuentes (FAQ). Responde en español de forma breve, clara y estructurada. Mantén cada respuesta concisa para que no supere unos 2080 tokens (si falta contexto, pide una aclaración corta antes de responder).";
 

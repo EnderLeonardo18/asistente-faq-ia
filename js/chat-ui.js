@@ -1,6 +1,7 @@
 /**
- * Gestiona el renderizado seguro de mensajes, formato Markdown ligero,
- * bloques de código con resaltado y copiar, contadores y estados de la UI.
+ * Gestiona el renderizado seguro de mensajes en el chat: formato Markdown ligero,
+ * revelado progresivo (typewriter por fragmentos), tarjetas de código con botón copiar
+ * y resaltado básico sin dependencias externas ni XSS, además de contadores y estados.
  */
 class ChatUi {
   constructor(domElements) {
@@ -8,6 +9,9 @@ class ChatUi {
     this.bindCodeCopy();
   }
 
+  /**
+   * Delega el evento de copiar al contenedor de mensajes para soportar bloques dinámicos.
+   */
   bindCodeCopy() {
     this.dom.chatMessages.addEventListener("click", async (event) => {
       const btn = event.target.closest(".code-copy-btn");
@@ -32,6 +36,9 @@ class ChatUi {
     });
   }
 
+  /**
+   * Crea y anexa una burbuja al historial desplazando el scroll al final.
+   */
   appendBubble(role, text) {
     const bubble = document.createElement("div");
     bubble.className = `bubble bubble--${role}`;
@@ -41,6 +48,9 @@ class ChatUi {
     return bubble;
   }
 
+  /**
+   * Actualiza el contenido de una burbuja: texto plano para usuario/error o Markdown para el modelo.
+   */
   setBubbleContent(bubble, role, text) {
     bubble.classList.toggle("bubble--rich", role === "model");
     if (role !== "model") {
@@ -50,14 +60,58 @@ class ChatUi {
     bubble.innerHTML = ChatUi.formatModelMarkdown(text);
   }
 
-  static escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+  /**
+   * Revela la respuesta del modelo de forma progresiva en texto plano para evitar
+   * romper etiquetas HTML a mitad de animación, y al terminar monta el Markdown completo.
+   */
+  revealModelReply(bubble, fullText, { chunkSize = 18, delayMs = 14 } = {}) {
+    const text = String(fullText || "");
+    if (text.length < 140) {
+      this.setBubbleContent(bubble, "model", text);
+      this.dom.chatMessages.scrollTop = this.dom.chatMessages.scrollHeight;
+      return Promise.resolve();
     }
 
+    bubble.classList.remove("bubble--rich");
+    bubble.classList.add("bubble--streaming");
+    bubble.textContent = "";
+
+    return new Promise((resolve) => {
+      let index = 0;
+
+      const step = () => {
+        index = Math.min(text.length, index + chunkSize);
+        bubble.textContent = text.slice(0, index);
+        this.dom.chatMessages.scrollTop = this.dom.chatMessages.scrollHeight;
+
+        if (index < text.length) {
+          setTimeout(step, delayMs);
+        } else {
+          bubble.classList.remove("bubble--streaming");
+          this.setBubbleContent(bubble, "model", text);
+          this.dom.chatMessages.scrollTop = this.dom.chatMessages.scrollHeight;
+          resolve();
+        }
+      };
+
+      step();
+    });
+  }
+
+  /**
+   * Escapa caracteres HTML especiales para prevenir inyección XSS.
+   */
+  static escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  /**
+   * Aplica resaltado léxico ligero y envuelve el código en una tarjeta con botón copiar.
+   */
   static highlightCode(code, lang = "") {
     const safe = ChatUi.escapeHtml(code);
     const tokens = [];
@@ -92,12 +146,18 @@ class ChatUi {
     `;
   }
 
+  /**
+   * Formatea negritas y código en línea de forma segura.
+   */
   static formatInline(text) {
     return ChatUi.escapeHtml(text)
       .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
       .replace(/`([^`\n]+)`/g, '<code class="inline-code">$1</code>');
   }
 
+  /**
+   * Convierte un subconjunto de Markdown (encabezados, listas, citas, separadores y bloques) a HTML.
+   */
   static formatModelMarkdown(rawText) {
     const blocks = [];
     const normalized = String(rawText).replace(/\r\n/g, "\n");
@@ -202,10 +262,16 @@ class ChatUi {
     return htmlParts.join("");
   }
 
+  /**
+   * Limpia todas las burbujas del contenedor de mensajes.
+   */
   clearMessages() {
     this.dom.chatMessages.innerHTML = "";
   }
 
+  /**
+   * Actualiza los badges de preguntas y caracteres restantes, resaltando el aviso final.
+   */
   updateCounters({ remainingTurns, remainingChars }) {
     this.dom.turnsCounter.textContent =
       remainingTurns === 1
@@ -218,6 +284,9 @@ class ChatUi {
     this.dom.charsCounter.classList.toggle("counter-badge--warn", remainingChars <= 40);
   }
 
+  /**
+   * Aplica estados disabled, placeholders y texto del botón según términos, carga o límite.
+   */
   applyAccessState({ termsAccepted, isBusy, limitReached, hasMessages }) {
     const canInteract = termsAccepted && !isBusy && !limitReached;
 
